@@ -340,7 +340,10 @@ def plots(rep, lab, samples, ranked, out):
 
     if samples is not None and not samples.empty:
         fig, ax = plt.subplots(figsize=(7, 3.6))
-        for (run, shot_id), g in samples[samples["shot_id"] > 0].groupby(["run", "shot_id"]):
+        groups = list(samples[samples["shot_id"] > 0].groupby(["run", "shot_id"]))
+        hit_of = {(r, s): h for r, s, h in zip(lab["run"], lab["shot_id"], lab["hit"])}
+        groups.sort(key=lambda kg: hit_of.get(kg[0], -1))  # misses first, hits drawn on top
+        for (run, shot_id), g in groups:
             m = lab[(lab["run"] == run) & (lab["shot_id"] == shot_id)]
             if m.empty:
                 continue
