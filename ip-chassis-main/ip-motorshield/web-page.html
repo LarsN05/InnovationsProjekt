@@ -424,6 +424,33 @@
       z-index: 2;
     }
 
+    /* Analysis run */
+    .analysis-state { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+    .analysis-state .led { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: 0 0 auto; }
+    .analysis-state.recording { color: var(--danger); }
+    .analysis-state.recording .led { background: var(--danger); box-shadow: 0 0 10px var(--danger); animation: pulse 1.2s infinite; }
+    .analysis-state.armed { color: var(--accent-2); }
+    .analysis-state.armed .led { background: var(--accent-2); }
+    .analysis-state.preparing .led, .analysis-state.full .led { background: var(--accent); }
+    .meter { height: 4px; background: var(--surface-2); border: 1px solid var(--border); }
+    .meter > div { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width .3s; }
+    a.btn-link { flex: 1 1 0; text-align: center; text-decoration: none; padding: 8px 6px; border: 1px solid var(--border); border-radius: var(--radius);
+      font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--neutral-text); background: var(--neutral); }
+    a.btn-link:hover { color: var(--accent-2); border-color: var(--border-hot); }
+    .shot-list { display: flex; flex-direction: column; gap: 6px; max-height: 340px; overflow-y: auto; padding-right: 2px; }
+    .shot-item { border: 1px solid var(--border); background: var(--surface-2); padding: 7px 8px; display: flex; flex-direction: column; gap: 6px; }
+    .shot-item.labeled { border-left: 2px solid var(--accent); }
+    .shot-item.hit { border-left-color: var(--success); }
+    .shot-head { display: flex; justify-content: space-between; gap: 6px; font-family: var(--mono); font-size: 11px; color: var(--text); }
+    .shot-head .meta { color: var(--muted); }
+    .shot-head .warn { color: var(--danger); }
+    .chips { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+    .chips button { padding: 5px 0; font-size: 9.5px; letter-spacing: .3px; background: transparent; color: var(--muted); border-color: var(--border); }
+    .chips button:hover { color: var(--accent-2); border-color: var(--border-hot); box-shadow: none; }
+    .chips button.on { color: #120800; background: linear-gradient(180deg, var(--accent-2), var(--accent)); border-color: var(--accent); }
+    .chips button.on.hit { background: var(--success); border-color: var(--success); }
+    .shot-empty { font-size: 11px; color: var(--muted); padding: 6px 0; }
+
     .sound-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
     .sound-grid button { padding: 8px 4px; font-size: 10.5px; letter-spacing: .5px; }
 
@@ -620,6 +647,24 @@
       </div>
 
       <div class="col right">
+        <div class="box">
+          <div class="box-title">Analysis run</div>
+          <div class="params">
+            <div id="analysisState" class="analysis-state"><span class="led"></span><span id="analysisStateText">not connected</span></div>
+            <div class="meter" title="Log memory used"><div id="analysisMeter"></div></div>
+            <div class="row">
+              <button onclick="analysisCmd('analysis_new')">New run</button>
+              <button id="analysisPauseBtn" class="btn-light" onclick="analysisTogglePause()">Pause</button>
+            </div>
+            <div class="row">
+              <a class="btn-link" href="/log/shots.csv" download="shots.csv">shots.csv</a>
+              <a class="btn-link" href="/log/samples.csv" download="samples.csv">samples.csv</a>
+            </div>
+            <div id="shotList" class="shot-list"><div class="shot-empty">No shots logged yet.</div></div>
+            <div class="small">New run erases the old log (download first), then records everything from Start Moving (and test shots) until you press Pause. Mark every shot right after it lands.</div>
+          </div>
+        </div>
+
         <div class="box-title" style="margin:4px 2px 0;">Telemetry (live)</div>
         <div class="telemetry-grid" id="telemetryGrid">
           <div class="telemetry-item"><div>QTR 0</div><div class="value" id="qtr0">-</div></div>
@@ -733,6 +778,8 @@
         addMsg('Connected');
         updateStatus('Connected', true);
         requestCurrentParams();
+        socket.send('command=analysis_status');
+        socket.send('command=get_shots');
       };
 
       socket.onclose = () => {
@@ -904,8 +951,82 @@
       addMsg(`Sent params=${csv}`);
     }
 
+    // ---------- Analysis run ----------
+    const SHOT_LABELS = ['', 'Hit', 'Short', 'Long', 'Side', 'Wrong', 'None'];
+    const SHOT_LABEL_TIPS = ['', 'hit the balcony', 'too short / too low', 'too far / too high', 'left or right of the balcony', 'landed on another balcony', 'no cube came out (jam / empty / not fired)'];
+    const shots = new Map();
+    let analysisPaused = false;
+
+    function analysisCmd(command) {
+      if (!isOpen()) { addMsg('Not connected.'); return; }
+      if (command === 'analysis_new' && !confirm('Erase the old log (incl. labels) and start a new analysis run?')) return;
+      ws.send(`command=${command}`);
+    }
+
+    function analysisTogglePause() {
+      analysisCmd(analysisPaused ? 'analysis_resume' : 'analysis_pause');
+    }
+
+    function handleAnalysisStatus(value) {
+      const [state, used, capacity, shotCount, progress] = value.split(',');
+      const box = $('analysisState');
+      box.className = `analysis-state ${state}`;
+      const pct = Number(capacity) ? (100 * Number(used) / Number(capacity)) : 0;
+      let text = state;
+      if (state === 'preparing') text = `preparing ${progress}%`;
+      else if (state === 'armed') text = 'armed · waits for Start';
+      else if (state === 'off') text = 'no log memory';
+      $('analysisStateText').textContent = `${text} · ${shotCount} shots · ${pct.toFixed(1)}% used`;
+      $('analysisMeter').style.width = `${state === 'preparing' ? Number(progress) : pct}%`;
+      analysisPaused = state === 'paused';
+      $('analysisPauseBtn').textContent = analysisPaused ? 'Resume' : 'Pause';
+      $('analysisPauseBtn').disabled = state === 'preparing' || state === 'off';
+      if (state === 'preparing' && Number(progress) === 0) { shots.clear(); renderShots(); }
+    }
+
+    function handleShotMessage(value) {
+      const [id, test, house, row, slot, rpm, right, rpmAtFire, cube, label] = value.split(',');
+      shots.set(Number(id), {
+        id: Number(id), test: test === '1', house: Number(house), row: Number(row), slot: Number(slot),
+        rpm: Number(rpm), right: right === '1', rpmAtFire: Number(rpmAtFire), cube: cube === '1', label: Number(label)
+      });
+      renderShots();
+    }
+
+    function setShotLabel(id, code) {
+      const shot = shots.get(id);
+      if (!shot) return;
+      if (shot.label === code) code = 0; // click again: remove the label
+      analysisCmd(`label=${id},${code}`);
+    }
+
+    function renderShots() {
+      const list = $('shotList');
+      if (!shots.size) { list.innerHTML = '<div class="shot-empty">No shots logged yet.</div>'; return; }
+      const items = [...shots.values()].sort((a, b) => b.id - a.id);
+      list.innerHTML = items.map((s) => {
+        const where = s.test ? `test ${s.slot + 1}` : `H${s.house + 1} R${s.row + 1} B${s.slot + 1}`;
+        const chips = SHOT_LABELS.map((name, code) => code === 0 ? '' :
+          `<button class="${s.label === code ? 'on' : ''}${code === 1 ? ' hit' : ''}" title="${SHOT_LABEL_TIPS[code]}" onclick="setShotLabel(${s.id},${code})">${name}</button>`).join('');
+        const cls = `shot-item${s.label ? ' labeled' : ''}${s.label === 1 ? ' hit' : ''}`;
+        return `<div class="${cls}"><div class="shot-head"><span>#${s.id} · ${where}</span>` +
+          `<span class="meta">${s.rpm} rpm ${s.right ? 'R' : 'L'} · ${s.rpmAtFire.toFixed(0)}${s.cube ? '' : ' · <span class="warn">no cube</span>'}</span></div>` +
+          `<div class="chips">${chips}</div></div>`;
+      }).join('');
+    }
+
     function handleTextMessage(msg) {
       if (!msg) return;
+      if (msg.startsWith('analysis=')) { handleAnalysisStatus(msg.slice(9)); return; }
+      if (msg.startsWith('shot=')) { handleShotMessage(msg.slice(5)); return; }
+      if (msg.startsWith('label=')) {
+        const [id, code] = msg.slice(6).split(',').map(Number);
+        const shot = shots.get(id);
+        if (shot) { shot.label = code; renderShots(); }
+        return;
+      }
+      if (msg === 'shots_begin') { shots.clear(); return; }
+      if (msg === 'shots_end') { renderShots(); return; }
       if (msg.startsWith('status=')) {
         const statusValue = msg.slice(7);
         if (statusValue.startsWith('switch=')) {
