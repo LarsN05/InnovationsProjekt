@@ -72,7 +72,7 @@ constexpr uint8_t encoderRpmWindow = 5;          // rpm is measured over this ma
 
 // Barrier sensor: small value = strong reflection (object close or bright)
 constexpr uint16_t barrierTimeoutUs = 1000;      // read() returns this value when nothing reflects
-constexpr uint16_t barrierThreshold = 600;       // measured: cube in front ~295-305 us, no cube 1000 us (timeout)
+constexpr uint16_t barrierThreshold = 270;       // measured: cube in front ~295-305 us, no cube 1000 us (timeout)
 
 // Motor ports (M1..M6). Drive motors should stay on M1/M2 (direct ESP32 PWM, lowest latency).
 constexpr uint8_t driveMotorLeft = 2;      // swap these two numbers if the robot steers away from the line
