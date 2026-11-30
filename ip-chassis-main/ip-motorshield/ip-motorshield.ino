@@ -9,6 +9,7 @@
 #include "shared-globals.h"
 #include "movement-functions.h"
 #include "buzzer.h"
+#include "analysis-log.h"
 #if ENABLE_WEB_INTERFACE
 #include "web-interface.h"
 #endif
@@ -118,6 +119,7 @@ void setup()
 
   // The web interface starts here, before the test below, so it also works while the test runs.
 #if ENABLE_WEB_INTERFACE
+  initAnalysisLog(&pid);
   initWebInterface(pid, &shield);
   xTaskCreatePinnedToCore(webInterfaceTask, "webInterface", 8192, nullptr, 1, nullptr, 0);
 #endif
@@ -245,6 +247,9 @@ void loop()
     {
       // the shooter keeps spinning between the shots, it stops after the last one
       Serial.printf("Test shot %d/%d: %d rpm, %s slide\n", i + 1, count, testShotRpm, testShotRight ? "right" : "left");
+      shotContextHouse = -1; // analysis log: test shot, slot = number in the series
+      shotContextRow = -1;
+      shotContextSlot = i;
       if (shootSequence(testShotRight, testShotRpm, i == count - 1))
         ++fired;
     }

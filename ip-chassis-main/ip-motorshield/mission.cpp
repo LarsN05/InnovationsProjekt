@@ -214,6 +214,9 @@ bool shootPlannedShots(MissionContext &ctx, int checkpointNumber, bool afterTurn
             const bool stopShooterAfter = (n == count - 1) && !nextRowSameHouse; // off before the next house
             Serial.printf("Shot: Haus %d, row %d, shot %d: %d rpm, %s slide\n", stop.house + 1, stop.row + 1, i + 1,
                           shot.rpm, shot.switchRight ? "right" : "left");
+            shotContextHouse = stop.house; // for the analysis log
+            shotContextRow = stop.row;
+            shotContextSlot = i;
             shootSequence(shot.switchRight, shot.rpm, stopShooterAfter);
             if (missionAborted())
                 return false;
