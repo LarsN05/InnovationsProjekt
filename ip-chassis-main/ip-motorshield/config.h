@@ -85,7 +85,7 @@ constexpr uint8_t revolverMotorNumber = 5;
 // the distribution center, the turns, the alignments and the row 3 drive keep their own slower speeds.
 // Can also be changed live in the web interface ("Normal motor speed"). If the robot wobbles on the line at this
 // speed, lower P a little or raise D; if it misses cross lines, set checkpointConfirmReads to 1.
-constexpr int lineFollowSpeed = 960;
+constexpr int lineFollowSpeed = 1100;
 // At a balcony cross line the robot brakes at the faster speed and may slide past the line: it then backs
 // slowly onto the cross line again, so the shooting position stays the same as at the slow speed.
 constexpr uint32_t balconyBackOntoLineTimeoutMs = 800;
