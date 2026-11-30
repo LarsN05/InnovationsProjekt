@@ -4,6 +4,7 @@
 #include "onboard-led.h"
 #include "config.h"
 #include "src/motorshield/motorshield.h"
+#include "analysis-log.h"
 
 extern Motorshield shield;
 
@@ -396,6 +397,14 @@ long encodedMotorTicks(){
   return encoderTicks;
 }
 
+float encodedMotorDutyValue(){
+  return encodedMotorOutput;
+}
+
+float encodedMotorIntegralValue(){
+  return encodedMotorIntegral;
+}
+
 static QTRSensors barrierSensor;
 static const uint8_t barrierSensorPins[] = {BARRIER_SENSOR_PIN};
 
@@ -437,12 +446,28 @@ void printEncodedMotorDebug(){
 // from free to blocked, so a cube stuck at the sensor does not stop the revolver at once.
 // Jam handling: no new cube within revolverJamMs -> brake, turn backwards briefly (frees a clamped cube),
 // then forwards again. After revolverMaxUnjamTries the shot is skipped (returns false).
+// Results of the last turnUntilPackage() for the analysis log
+static uint32_t lastRevolverMs = 0;
+static uint8_t lastUnjamTries = 0;
+static bool lastBlockedAtStart = false;
+static uint16_t lastBarrierAtStart = 0;
+static float shotRpmMin = 0; // lowest rpm while the cube goes through (analysis log)
+
+static void trackShotRpm(){
+  const float rpm = encodedMotorRpm();
+  if(rpm < shotRpmMin){
+    shotRpmMin = rpm;
+  }
+}
+
 bool turnUntilPackage(){
   static bool firstCubeDone = false; // the first cube after power-on needs longer: the revolver fills up first
   const uint32_t jamMs = firstCubeDone ? revolverJamMs : revolverFirstCubeJamMs;
   Motor &revolver = shield.motor(revolverMotorNumber);
-  Serial.printf("turnUntilPackage: start, barrier sensor %u us (threshold %u)\n", readBarrierSensor(), barrierThreshold);
+  lastBarrierAtStart = readBarrierSensor();
+  Serial.printf("turnUntilPackage: start, barrier sensor %u us (threshold %u)\n", lastBarrierAtStart, barrierThreshold);
   bool sensorWasFree = !barrierDetected();
+  lastBlockedAtStart = !sensorWasFree;
   if(!sensorWasFree){
     Serial.println("turnUntilPackage: sensor blocked at the start (package stuck?), waiting until it clears");
   }
@@ -452,7 +477,12 @@ bool turnUntilPackage(){
   uint8_t unjamTries = 0;
   bool pakageDetected = false;
   while(!pakageDetected){
-    if(!missionWait(5)) return false; // Stop pressed: abortMission() already braked the revolver
+    if(!missionWait(5)){ // Stop pressed: abortMission() already braked the revolver
+      lastRevolverMs = millis() - startMs;
+      lastUnjamTries = unjamTries;
+      return false;
+    }
+    trackShotRpm();
     const bool blocked = barrierDetected();
     if(!blocked){
       sensorWasFree = true;
@@ -479,6 +509,8 @@ bool turnUntilPackage(){
     segmentStartMs = millis();
   }
   revolver.brake();
+  lastRevolverMs = millis() - startMs;
+  lastUnjamTries = unjamTries;
   if(pakageDetected){
     firstCubeDone = true;
   }
