@@ -390,9 +390,10 @@ bool balconyShootAction(MissionContext &ctx)
 }
 
 // After the 180 turn: drive forward (with line steering) until the sensors see the cross line, then align:
-// forward past it for turnAlignWiggleMs, back slowly until the sensors are on the cross line again, brake.
+// straight back off the cross line plus a run-up (turnAlignRunUpMs), then forward with PID line following
+// until the cross line again. The forward run-up straightens the robot, so it stops parallel to the line.
 // Returns false only on Stop; if a line is not found the robot brakes and the run continues.
-// findOnly = true: only step 1 (drive forward until the sensors are on the cross line), no wiggle.
+// findOnly = true: only step 1 (drive forward until the sensors are on the cross line), no run-up.
 bool alignOnCrossLineAfterTurn(MissionContext &ctx, bool findOnly = false)
 {
     // 1. Find the cross line (does not move if the sensors are already on it)
@@ -418,20 +419,25 @@ bool alignOnCrossLineAfterTurn(MissionContext &ctx, bool findOnly = false)
     if (!missionWait(150))
         return false;
 
-    // 2. Forward past the cross line (line steering straightens the robot)
-    if (!followLineFor(ctx, turnAlignSpeed, turnAlignWiggleMs))
-        return false;
+    // 2. Straight back off the cross line and further for the run-up
+    if (!driveFromCrossLine(ctx, -turnAlignSpeed, CrossLine::Leave, turnAlignRunUpMs))
+    {
+        if (missionAborted())
+            return false;
+        Serial.println("Mission: could not back off the cross line after the turn, shooting Haus 3 row 1 from here");
+        return true;
+    }
     if (!missionWait(150))
         return false;
 
-    // 3. Back slowly onto the cross line; each wheel stops when the outer sensor on its side sees the line,
-    //    so the robot ends square to the cross line
-    const bool square = squareOnCrossLine(ctx.qtr, ctx.motorL, ctx.motorR, -turnAlignSpeed, turnAlignBackTimeoutMs);
-    brakeDrive(ctx);
-    if (missionAborted())
-        return false;
-    if (!square)
-        Serial.println("Mission: not square on the cross line, shooting Haus 3 row 1 from here");
+    // 3. Forward with PID line following until the cross line: the robot arrives straight on the line
+    if (!driveFromCrossLine(ctx, turnAlignSpeed, CrossLine::Reach, 0))
+    {
+        if (missionAborted())
+            return false;
+        Serial.println("Mission: cross line not found again after the run-up, shooting Haus 3 row 1 from here");
+    }
+    ctx.pid.reset();
     return true;
 }
 

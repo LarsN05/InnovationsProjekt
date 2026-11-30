@@ -72,7 +72,7 @@ constexpr uint8_t encoderRpmWindow = 5;          // rpm is measured over this ma
 
 // Barrier sensor: small value = strong reflection (object close or bright)
 constexpr uint16_t barrierTimeoutUs = 1000;      // read() returns this value when nothing reflects
-constexpr uint16_t barrierThreshold = 290;       // measured: cube in front ~295-305 us, no cube 1000 us (timeout)
+constexpr uint16_t barrierThreshold = 300;       // measured: cube in front ~295-305 us, no cube 1000 us (timeout)
 
 // Motor ports (M1..M6). Drive motors should stay on M1/M2 (direct ESP32 PWM, lowest latency).
 constexpr uint8_t driveMotorLeft = 2;      // swap these two numbers if the robot steers away from the line
@@ -204,20 +204,22 @@ constexpr RowStop shotPlan[] = {
 // 3. shoot, turn back in pulses until the line is centered again, drive forward onto cross line 7
 // Tuning: Serial prints "turnToLineOffset: reached offset ...". Larger rowTurnLineOffset = larger angle.
 // Position scale: 0..4000, one sensor = 1000. Estimate: about 1000 for 7 degrees.
-constexpr int rowTurnLineOffset = 1000;
+// 2000 is the maximum: the line is then under the outermost sensor (an even larger angle cannot be measured).
+constexpr int rowTurnLineOffset = 2000;
 constexpr uint32_t rowTurnBackOffExtraMs = 100;   // back off: until the cross line is left, then this long
 constexpr uint32_t rowTurnTimeoutMs = 1500;       // pulse turn gives up after this time
 // Fallback (only if the robot cannot get off the cross line): time based turn on the spot.
 // Right = the cannon (on the left side) swings towards the front.
-constexpr uint32_t rowTurnMs = 80;
+constexpr uint32_t rowTurnMs = 160;
 constexpr int rowTurnSpeed = 900;
 
 // After the 180 turn: the robot drives forward (with line steering) until the sensors see the middle cross line.
-// Then it aligns: forward past the cross line for turnAlignWiggleMs (straightens it on the line), and back
-// slowly until it is on the cross line again. Then it shoots Haus 3 row 1.
+// Then it aligns: straight back off the cross line and turnAlignRunUpMs further (run-up), then forward with
+// PID line following until the cross line again. The run-up gives the PID time to straighten the robot, so it
+// arrives parallel to the line. Then it shoots Haus 3 row 1.
+// Longer turnAlignRunUpMs = straighter, but the robot must not reverse onto another line.
 constexpr uint32_t turnAlignSearchMs = 1500;     // finding the cross line: gives up after this long
-constexpr uint32_t turnAlignWiggleMs = 500;      // forward part of the alignment
-constexpr uint32_t turnAlignBackTimeoutMs = 1500;
+constexpr uint32_t turnAlignRunUpMs = 600;       // reverse this long after leaving the cross line
 constexpr int turnAlignSpeed = 700;
 
 // QTR alignment after the 180 turn
