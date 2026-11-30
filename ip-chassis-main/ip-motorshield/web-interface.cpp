@@ -6,6 +6,7 @@
 #include "web-page.h"
 #include "movement-functions.h"
 #include "buzzer.h"
+#include "analysis-log.h"
 
 #include <Arduino.h>
 #include <WiFi.h>
@@ -318,6 +319,17 @@ void applyParamsFromCsv(const char *payload)
                   enableSupplyAndM1M2CurrentMonitoring ? 1 : 0);
 }
 
+void broadcastText(const char *text)
+{
+    webSocketServer.broadcastTXT(text);
+}
+
+uint8_t replyClient = 0;
+void sendToReplyClient(const char *text)
+{
+    webSocketServer.sendTXT(replyClient, text);
+}
+
 void applyWebCommand(const char *payload, uint8_t clientNum)
 {
     if (strncmp(payload, "command=start", 13) == 0)
@@ -422,6 +434,46 @@ void applyWebCommand(const char *payload, uint8_t clientNum)
             Serial.printf("Test shots requested: %d x %d rpm, %s slide\n", testShotCount, shotRpm, shotRight ? "right" : "left");
         }
         webSocketServer.sendTXT(clientNum, reply);
+        return;
+    }
+
+    // Analysis run (analysis-log.h)
+    if (strcmp(payload, "command=analysis_new") == 0)
+    {
+        if (!analysisStartNew())
+            webSocketServer.sendTXT(clientNum, "status=analysis: refused (press Stop first)");
+        return;
+    }
+    if (strcmp(payload, "command=analysis_pause") == 0 || strcmp(payload, "command=analysis_resume") == 0)
+    {
+        analysisSetArmed(payload[16] == 'r');
+        return;
+    }
+    if (strcmp(payload, "command=analysis_status") == 0)
+    {
+        char text[96];
+        analysisStatusText(text, sizeof(text));
+        webSocketServer.sendTXT(clientNum, text);
+        return;
+    }
+    if (strcmp(payload, "command=get_shots") == 0)
+    {
+        replyClient = clientNum;
+        webSocketServer.sendTXT(clientNum, "shots_begin");
+        analysisSendShots(sendToReplyClient);
+        webSocketServer.sendTXT(clientNum, "shots_end");
+        return;
+    }
+    int labelShot = 0;
+    int labelCode = 0;
+    if (sscanf(payload, "command=label=%d,%d", &labelShot, &labelCode) == 2)
+    {
+        char reply[48];
+        if (analysisSetLabel(labelShot, labelCode))
+            snprintf(reply, sizeof(reply), "label=%d,%d", labelShot, labelCode);
+        else
+            snprintf(reply, sizeof(reply), "status=label refused");
+        webSocketServer.broadcastTXT(reply); // every open page shows the label
         return;
     }
 
@@ -567,6 +619,8 @@ void initWebInterface(PIDController &pid, Motorshield *shield)
     Serial.println(WiFi.softAPIP());
 
     webServer.on("/", HTTP_GET, handleHome);
+    registerAnalysisHttp(webServer); // /log/samples.csv and /log/shots.csv
+    analysisSetBroadcast(broadcastText);
     webServer.begin();
 
     // Name instead of IP: http://<webHostName>.local
@@ -596,6 +650,7 @@ uint32_t updateWebInterface()
     const uint32_t startedAtUs = micros();
     webServer.handleClient();
     webSocketServer.loop();
+    updateAnalysisLog();
 
     const int currentApStationCount = WiFi.softAPgetStationNum();
     if (currentApStationCount != lastApStationCount)

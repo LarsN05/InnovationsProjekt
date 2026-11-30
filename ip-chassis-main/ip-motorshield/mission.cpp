@@ -7,6 +7,7 @@
 #include "qtr-sensor-util.h"
 #include "onboard-led.h"
 #include "buzzer.h"
+#include "analysis-log.h"
 
 #include <Arduino.h>
 
