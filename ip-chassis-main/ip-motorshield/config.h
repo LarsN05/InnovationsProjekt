@@ -3,11 +3,11 @@
 
 // Set to 1 to enable the WiFi web interface for live telemetry and remote control.
 // Set to 0 for standalone mode: the robot auto-starts after calibration with no WiFi.
-#define ENABLE_WEB_INTERFACE 1
+#define ENABLE_WEB_INTERFACE 0
 
 // Set to 1 to test the encoder motor: skips the sensor calibration and the line following,
 // the robot does not drive. Set the motor rpm live in the web interface ("Encoder motor test").
-#define ENCODER_MOTOR_TEST_MODE 1
+#define ENCODER_MOTOR_TEST_MODE 0
 
 // Set to 1 to test allignOnCheckpoint() alone: the robot follows the line normally, but at EVERY
 // cross line it only runs the alignment (no mission actions) and then stops. Results go to Serial.
@@ -72,7 +72,7 @@ constexpr uint8_t encoderRpmWindow = 5;          // rpm is measured over this ma
 
 // Barrier sensor: small value = strong reflection (object close or bright)
 constexpr uint16_t barrierTimeoutUs = 1000;      // read() returns this value when nothing reflects
-constexpr uint16_t barrierThreshold = 270;       // measured: cube in front ~295-305 us, no cube 1000 us (timeout)
+constexpr uint16_t barrierThreshold = 290;       // measured: cube in front ~295-305 us, no cube 1000 us (timeout)
 
 // Motor ports (M1..M6). Drive motors should stay on M1/M2 (direct ESP32 PWM, lowest latency).
 constexpr uint8_t driveMotorLeft = 2;      // swap these two numbers if the robot steers away from the line
@@ -142,9 +142,9 @@ constexpr Shot shots[HouseCount][balconyRowCount][maxShotsPerRow] = {
     },
     // Haus 2
     {
-        /* row 1 */ {{88, false}, {110, false}, {125, true}, {0, false}},
-        /* row 2 */ {{88, false}, {110, false}, {125, true}, {130, true}},
-        /* row 3 */ {{88, false}, {110, false}, {125, true}, {0, false}},
+        /* row 1 */ {{85, false}, {110, false}, {128, true}, {0, false}},
+        /* row 2 */ {{85, false}, {110, false}, {128, true}, {128, true}},
+        /* row 3 */ {{85, false}, {110, false}, {128, true}, {0, false}},
     },
     // Haus 3
     {
