@@ -521,17 +521,54 @@ bool turnUntilPackage(){
   return pakageDetected;
 }
 
+// Ends the analysis log entry of a shot (no effect while no analysis run is recording).
+static void finishShotLog(ShotInfo &info){
+  shotPhase = ShotPhaseNone;
+  currentShotId = 0;
+  endShotLog(info);
+}
+
 bool shootSequence(bool switchRight, int rpm, bool stopShooterAfter){
+  // analysis log: what is known before the shot
+  ShotInfo info{};
+  info.shotId = beginShotLog();
+  info.testShot = testShotActive;
+  info.house = shotContextHouse;
+  info.row = shotContextRow;
+  info.slot = shotContextSlot;
+  info.right = switchRight;
+  info.targetRpm = rpm;
+  info.startMs = millis();
+  if(info.shotId != 0){
+    // the web task owns the ADC while monitoring is on; otherwise one quick reading here
+    info.batteryV = enableSupplyAndM1M2CurrentMonitoring ? batteryVoltageV : shield.batteryVoltage();
+  }
+  shotPhase = ShotPhaseSpinUp;
+
   adjustSpeed(rpm);
   setSwitch(!switchRight); // only moves the servo if enableSlideSwitch
   uint32_t startMs = millis();
   uint32_t stableSinceMs = startMs;      // since when the rpm is within rpmAccuracy of the target
   uint32_t aboveMinSinceMs = startMs;    // since when the rpm is above minShotRpm
   bool rpmReached = false;
+  constexpr uint8_t rpmWindowSize = rpmStableMs / 10; // rpm of the last rpmStableMs, for the analysis log
+  float rpmWindow[rpmWindowSize];
+  uint8_t rpmWindowCount = 0;
+  uint8_t rpmWindowNext = 0;
   //wait until the rpm stays close to the target for rpmStableMs
   while(!rpmReached && millis() - startMs < spinUpTimeOutMs){
-    if(!missionWait(10)) return false; // Stop pressed: abortMission() already stopped the shooter
+    if(!missionWait(10)){ // Stop pressed: abortMission() already stopped the shooter
+      info.aborted = true;
+      info.spinUpMs = millis() - startMs;
+      finishShotLog(info);
+      return false;
+    }
     const float measured = encodedMotorRpm();
+    rpmWindow[rpmWindowNext] = measured;
+    rpmWindowNext = (rpmWindowNext + 1) % rpmWindowSize;
+    if(rpmWindowCount < rpmWindowSize){
+      ++rpmWindowCount;
+    }
     if(fabs(encodedMotorTargetRpmValue() - measured) > rpmAccuracy){
       stableSinceMs = millis();
     }
@@ -547,11 +584,60 @@ bool shootSequence(bool switchRight, int rpm, bool stopShooterAfter){
                 encodedMotorTargetRpmValue(), encodedMotorRpm(),
                 rpmReached ? "rpm reached" : (aboveMinimum ? "rpm NOT reached, but above minimum -> shooting anyway"
                                                            : "rpm NOT reached and below minimum -> shot skipped"));
-  bool success = fire && turnUntilPackage();
-  missionWait(shotFollowThroughMs); // keep the shooter running while the package leaves
+
+  // analysis log: shooter state at the moment the revolver starts
+  info.spinUpMs = millis() - startMs;
+  info.rpmReached = rpmReached;
+  info.aboveMinimum = aboveMinimum;
+  info.fired = fire;
+  info.rpmAtFire = encodedMotorRpm();
+  info.dutyAtFire = encodedMotorDutyValue();
+  info.integralAtFire = encodedMotorIntegralValue();
+  if(rpmWindowCount > 0){
+    float sum = 0, sumSq = 0;
+    info.rpmMin = rpmWindow[0];
+    info.rpmMax = rpmWindow[0];
+    for(uint8_t i = 0; i < rpmWindowCount; ++i){
+      sum += rpmWindow[i];
+      sumSq += rpmWindow[i] * rpmWindow[i];
+      info.rpmMin = min(info.rpmMin, rpmWindow[i]);
+      info.rpmMax = max(info.rpmMax, rpmWindow[i]);
+    }
+    info.rpmMean = sum / rpmWindowCount;
+    info.rpmStd = sqrtf(max(0.0f, sumSq / rpmWindowCount - info.rpmMean * info.rpmMean));
+  }
+  shotRpmMin = info.rpmAtFire;
+
+  bool success = false;
+  if(fire){
+    shotPhase = ShotPhaseRevolver;
+    success = turnUntilPackage();
+    info.revolverMs = lastRevolverMs;
+    info.unjamTries = lastUnjamTries;
+    info.blockedAtStart = lastBlockedAtStart;
+    info.barrierAtStart = lastBarrierAtStart;
+    info.packageDetected = success;
+  }
+
+  // keep the shooter running while the package leaves
+  shotPhase = ShotPhaseFollowThrough;
+  const uint32_t followStartMs = millis();
+  while(millis() - followStartMs < shotFollowThroughMs){
+    if(!missionWait(10)){
+      info.aborted = true;
+      break;
+    }
+    trackShotRpm();
+  }
+  info.rpmDropMin = shotRpmMin;
+  info.rpmAfter = encodedMotorRpm();
   if(stopShooterAfter){
     adjustSpeed(0);
   }
+  if(missionAborted()){
+    info.aborted = true;
+  }
+  finishShotLog(info);
   return success && !missionAborted();
 }
 
