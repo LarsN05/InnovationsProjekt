@@ -17,3 +17,5 @@ struct MissionContext
 // Returns false if a step failed and the robot should stop; also false after Stop was pressed.
 // Checkpoints without an action return true immediately.
 bool runCheckpointAction(int checkpointNumber, MissionContext &ctx);
+// Clears the "revolver empty" state (call when a run starts).
+void resetMissionShotState();

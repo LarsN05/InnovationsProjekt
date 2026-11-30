@@ -7,6 +7,7 @@
 #include "movement-functions.h"
 #include "buzzer.h"
 #include "analysis-log.h"
+#include "mission.h"
 
 #include <Arduino.h>
 #include <WiFi.h>
@@ -334,6 +335,8 @@ void applyWebCommand(const char *payload, uint8_t clientNum)
 {
     if (strncmp(payload, "command=start", 13) == 0)
     {
+        if (!robotMotionEnabled)
+            resetMissionShotState(); // new run: the revolver is not "empty" any more
         robotMotionEnabled = true;
         if (enableMissionSounds)
             playSound(Sound::Start);

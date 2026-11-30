@@ -39,6 +39,7 @@ void initBarrierSensor();                             // call once in setup()
 uint16_t readBarrierSensor();                         // raw value in us, blocks up to barrierTimeoutUs
 bool barrierDetected();                               // true if the value is below barrierThreshold
 bool turnUntilPackage();                              // true if a package was detected before the timeout
+extern bool lastShotNoCube;                           // true if the last shootSequence ran the revolver but no cube came
 bool shootSequence(bool switchRight, int rpm, bool stopShooterAfter = true); // sets the switch (true = right slide, if enableSlideSwitch), spins up, shoots one cube; true if it worked
 void setSwitch(bool left);                            // moves the switch servo to the left or right slide (only if enableSlideSwitch)
 float setSwitchAngle(float deg);                      // moves the switch servo to an angle (always), returns the clamped angle

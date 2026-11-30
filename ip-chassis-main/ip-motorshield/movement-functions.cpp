@@ -521,6 +521,8 @@ bool turnUntilPackage(){
   return pakageDetected;
 }
 
+bool lastShotNoCube = false;
+
 // Ends the analysis log entry of a shot (no effect while no analysis run is recording).
 static void finishShotLog(ShotInfo &info){
   shotPhase = ShotPhaseNone;
@@ -530,6 +532,7 @@ static void finishShotLog(ShotInfo &info){
 
 bool shootSequence(bool switchRight, int rpm, bool stopShooterAfter){
   // analysis log: what is known before the shot
+  lastShotNoCube = false;
   ShotInfo info{};
   info.shotId = beginShotLog();
   info.testShot = testShotActive;
@@ -612,6 +615,7 @@ bool shootSequence(bool switchRight, int rpm, bool stopShooterAfter){
   if(fire){
     shotPhase = ShotPhaseRevolver;
     success = turnUntilPackage();
+    lastShotNoCube = !success && !missionAborted(); // revolver turned (incl. unjam tries) but no cube reached the sensor
     info.revolverMs = lastRevolverMs;
     info.unjamTries = lastUnjamTries;
     info.blockedAtStart = lastBlockedAtStart;

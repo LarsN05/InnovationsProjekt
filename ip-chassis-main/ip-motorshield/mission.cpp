@@ -176,11 +176,19 @@ bool turnBackFromRow(MissionContext &ctx)
 // The shooter keeps spinning between the shots and rows of a house (also while driving to the next row).
 // It only stops after the last row of a house, before the robot drives on to the next house.
 // A missed shot does not stop the run.
+// Revolver empty: emptyRevolverSkipAfterShots shots in a row without a cube -> no more shooting this run
+uint8_t shotsWithoutCubeInRow = 0;
+bool revolverEmpty = false;
+
 bool shootPlannedShots(MissionContext &ctx, int checkpointNumber, bool afterTurn)
 {
+    if (revolverEmpty)
+        return true;
     constexpr size_t planLength = sizeof(shotPlan) / sizeof(shotPlan[0]);
     for (size_t p = 0; p < planLength; ++p)
     {
+        if (revolverEmpty)
+            break; // revolver ran empty in an earlier row of this cross line
         const RowStop &stop = shotPlan[p];
         if (stop.checkpoint != checkpointNumber || stop.afterTurn != afterTurn)
             continue;
@@ -218,9 +226,21 @@ bool shootPlannedShots(MissionContext &ctx, int checkpointNumber, bool afterTurn
             shotContextHouse = stop.house; // for the analysis log
             shotContextRow = stop.row;
             shotContextSlot = i;
-            shootSequence(shot.switchRight, shot.rpm, stopShooterAfter);
+            const bool cubeShot = shootSequence(shot.switchRight, shot.rpm, stopShooterAfter);
             if (missionAborted())
                 return false;
+            if (lastShotNoCube)
+                ++shotsWithoutCubeInRow;
+            else if (cubeShot)
+                shotsWithoutCubeInRow = 0; // a cube came: count again from zero
+            if (emptyRevolverSkipAfterShots > 0 && shotsWithoutCubeInRow >= emptyRevolverSkipAfterShots)
+            {
+                revolverEmpty = true;
+                adjustSpeed(0); // shooter off, it is not needed any more
+                Serial.printf("Mission: %u shots in a row without a cube, revolver empty -> skipping all remaining shots, "
+                              "driving to the finish\n", shotsWithoutCubeInRow);
+                break;
+            }
         }
         if (stop.move == RowMove::TurnRight)
         {
@@ -234,6 +254,8 @@ bool shootPlannedShots(MissionContext &ctx, int checkpointNumber, bool afterTurn
 
 bool hasPlannedShots(int checkpointNumber, bool afterTurn = false)
 {
+    if (revolverEmpty)
+        return false; // nothing left to shoot: balcony stops are skipped, checkpoint 7 only turns
     for (const RowStop &stop : shotPlan)
     {
         if (stop.checkpoint == checkpointNumber && stop.afterTurn == afterTurn)
@@ -273,6 +295,7 @@ bool backOffWithShift(MissionContext &ctx, bool toLeft)
 
 bool distributionCenterAction(MissionContext &ctx)
 {
+    resetMissionShotState(); // the revolver gets new cubes here
     // 1. Stop on the cross line. Rule: stand still at the marker for at least 3 s before the flap is triggered.
     brakeDrive(ctx);
     if (!missionWait(distributionStandStillMs))
@@ -608,4 +631,10 @@ bool runCheckpointAction(int checkpointNumber, MissionContext &ctx)
         ctx.pid.reset(); // resume line following with a clean controller
     }
     return ok;
+}
+
+void resetMissionShotState()
+{
+    shotsWithoutCubeInRow = 0;
+    revolverEmpty = false;
 }
