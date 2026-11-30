@@ -159,16 +159,16 @@ bool turnForRow(MissionContext &ctx)
 bool turnBackFromRow(MissionContext &ctx)
 {
     if (!rowTurnByLine)
-        return turnOnSpotFor(ctx, -rowTurnSpeed, rowTurnMs) && missionWait(200);
+        return turnOnSpotFor(ctx, -rowTurnSpeed, rowTurnMs) && missionWait(100);
     // turn back in pulses until the line is centered, then forward onto the cross line again
     centerOnLine(ctx.qtr, ctx.motorL, ctx.motorR); // a centering timeout does not stop the run
     if (missionAborted())
         return false;
-    if (!missionWait(150))
+    if (!missionWait(100))
         return false;
     if (!driveFromCrossLine(ctx, turnAlignSpeed, CrossLine::Reach, 0))
         return false;
-    return missionWait(200);
+    return missionWait(100);
 }
 
 // Fires every balcony row planned for this cross line (shotPlan in config.h), in order, and every shot
@@ -278,14 +278,14 @@ bool backOffWithShift(MissionContext &ctx, bool toLeft)
     {
         if (!turnOnSpotFor(ctx, turnSpeed, distributionShiftTurnMs))
             return false;
-        if (!missionWait(150))
+        if (!missionWait(100))
             return false;
     }
     if (!driveFromCrossLine(ctx, -missionDriveSpeed, CrossLine::Leave, distributionBackOffExtraMs))
         return false;
     if (distributionShiftTurnMs > 0)
     {
-        if (!missionWait(150))
+        if (!missionWait(100))
             return false;
         if (!turnOnSpotFor(ctx, -turnSpeed, distributionShiftTurnMs))
             return false;
@@ -488,14 +488,14 @@ bool turnAndShootAction(MissionContext &ctx)
     }
     if (!shootPlannedShots(ctx, turnCheckpoint, false))
         return false;
-    if (!missionWait(200))
+    if (!missionWait(100))
         return false;
 
     // Make sure the sensors are on the top cross line before turning (does nothing if they already are)
     updateBatteryCompensation();
     if (!driveFromCrossLine(ctx, -missionDriveSpeed, CrossLine::Reach, 0, thirdBalconyDriveMs + 2000))
         return false;
-    if (!missionWait(200))
+    if (!missionWait(100))
         return false;
 
     if (enableMissionSounds)
@@ -504,7 +504,7 @@ bool turnAndShootAction(MissionContext &ctx)
         return false; // turn timed out (or Stop): the robot stops
     brakeDrive(ctx);
     ctx.pid.reset();
-    if (!missionWait(200))
+    if (!missionWait(100))
         return false;
 
     if (hasPlannedShots(turnCheckpoint, true))

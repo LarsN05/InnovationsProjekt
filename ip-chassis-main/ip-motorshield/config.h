@@ -252,7 +252,7 @@ constexpr uint8_t revolverMaxUnjamTries = 3;       // after this many tries the 
 constexpr uint8_t emptyRevolverSkipAfterShots = 2;
 // After each shot the shooter keeps this rpm until the cube has left, then goes straight to the next shot's rpm.
 // The shooter only stops after the last shot of the run (keeps its momentum between rows and houses).
-constexpr uint32_t shotFollowThroughMs = 2000;
+constexpr uint32_t shotFollowThroughMs = 700;   // was 2000; the cube is out after a few hundred ms
 // If a shot's exact rpm is not reached within the spin-up timeout, the cube is still fired as long as the
 // shooter runs steadily above this rpm (otherwise that shot is skipped).
 constexpr float minShotRpm = 65.0f;
@@ -268,11 +268,11 @@ constexpr uint8_t distributionServo = 1;
 constexpr float distributionServoRangeDeg = 270.0f;
 constexpr float distributionServoDownDeg = 0.0f;
 constexpr float distributionServoUpDeg = 150.0f;
-constexpr uint32_t distributionStandStillMs = 3500;   // rule: stand still at the marker for at least 3 s before the flap is triggered
+constexpr uint32_t distributionStandStillMs = 3200;   // rule: stand still at the marker for at least 3 s before the flap is triggered
 constexpr uint32_t distributionBackOffExtraMs = 400;  // back off: until the cross line is left, then this long
 constexpr uint32_t distributionForwardExtraMs = 400;  // forward with the arm extended: until the cross line is reached again, then this long
-constexpr uint32_t distributionServoSettleMs = 500;   // time for the arm to move
-constexpr uint32_t distributionDropWaitMs = 1000;     // after driving forward: time for the cubes to fall
+constexpr uint32_t distributionServoSettleMs = 350;   // time for the arm to move
+constexpr uint32_t distributionDropWaitMs = 600;      // after driving forward: time for the cubes to fall
 // Sideways shift towards the distribution center (it is on the LEFT): while backing off the cross line the robot
 // turns its nose a little to the right, reverses (which moves it to the left), then turns back parallel to the line.
 // After the drop the same move is done mirrored (back to the center line), then the robot centers on the line.

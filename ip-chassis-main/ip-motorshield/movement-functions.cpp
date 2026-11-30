@@ -517,7 +517,7 @@ bool turnUntilPackage(){
   Serial.printf("turnUntilPackage: %s after %lu ms (%u unjam tries)\n",
                 pakageDetected ? "package detected" : "no package, gave up (jammed or empty)",
                 millis() - startMs, unjamTries);
-  encodedMotorDelay(200);
+  encodedMotorDelay(50); // the follow-through in shootSequence keeps the shooter running afterwards
   return pakageDetected;
 }
 
