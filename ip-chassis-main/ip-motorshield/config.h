@@ -141,7 +141,7 @@ constexpr Shot shots[HouseCount][balconyRowCount][maxShotsPerRow] = {
     // Haus 1           shot 1         shot 2         shot 3         shot 4
     {
         /* row 1 */ {{68, false}, {95, false}, {108, true}, {0, false}},
-        /* row 2 */ {{68, false}, {95, false}, {108, true}, {113, true}},
+        /* row 2 */ {{68, false}, {95, false}, {108, true}, {120, true}},
         /* row 3 */ {{68, false}, {95, false}, {108, true}, {0, false}},
     },
     // Haus 2
