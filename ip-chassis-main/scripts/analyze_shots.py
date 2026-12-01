@@ -16,14 +16,14 @@ Then:
 Output: a report in the terminal plus report.txt and plots in ./analysis-out (or --out <folder>).
 
 What it does
-  1. Hit rate per house / row / balcony / slide, with a suggestion per balcony
-     (mostly short -> more rpm, mostly long -> less rpm).
+  1. Hit rate per house / row / balcony / slide, and per balcony the rpm of the hits vs the misses.
   2. Compares every recorded variable between hits and misses (ranked by effect size).
   3. Decision tree (readable rules), random forest (which variables matter most) and
      logistic regression (direction of each effect), all checked with cross-validation.
   4. Plots: hit rate per variable, rpm curves of hits vs misses around the revolver start.
 
-Only labelled shots are used ("hit" = success, every other label = miss). Shots without a label are skipped.
+Only shots marked Hit or Miss are used. Shots without a mark are skipped, and so are shots where no cube came out
+(barrier sensor, recorded automatically): those say nothing about the shooting itself.
 With fewer than ~50 labelled shots the models are only a hint; collect more data with varied settings.
 """
 
@@ -41,8 +41,6 @@ try:
     import matplotlib.pyplot as plt
 except ImportError:  # plots are optional
     plt = None
-
-MISS_LABELS = ["short", "long", "side", "wrong_balcony", "no_shot"]
 
 # Variables that describe the result or only identify the row: never used to predict the result
 NOT_FEATURES = {
@@ -122,7 +120,8 @@ def prepare(shots):
         + " B" + shots["balcony"].astype("Int64").astype(str),
     )
     labelled = shots[shots["label"] != ""].copy()
-    labelled["hit"] = (labelled["label"] == "hit").astype(int)
+    labelled["hit"] = (labelled["label"] == "hit").astype(int)  # older logs: short / long / ... all count as miss
+    labelled["label"] = np.where(labelled["hit"] == 1, "hit", "miss")
     return shots, labelled
 
 
@@ -158,23 +157,20 @@ def numeric_features(df):
 
 
 # ---------------------------------------------------------------- analyses
-def overview(rep, shots, lab):
+def overview(rep, shots, no_cube, lab):
     rep.title("1. Overview")
-    rep(f"shots recorded: {len(shots)}   labelled: {len(lab)}   runs: {shots['run'].nunique()}")
+    rep(f"shots recorded: {len(shots)}   marked hit/miss: {len(lab)}   runs: {shots['run'].nunique()}")
+    if no_cube:
+        rep(f"shots without a cube (revolver empty / jammed / barrier sensor): {no_cube}  -> not used for the analysis")
     if lab.empty:
-        rep("No labelled shots yet: mark the shots in the web interface (Hit / Short / ...) and download again.")
+        rep("No marked shots yet: mark the shots Hit / Miss in the web interface and download shots.csv again.")
         return
-    rep(f"hit rate: {lab['hit'].mean():.0%}  ({lab['hit'].sum()} of {len(lab)})")
-    rep("")
-    rep("labels: " + ", ".join(f"{k} {v}" for k, v in lab["label"].value_counts().items()))
-    not_fired = lab[(lab["package_detected"] == 0)]
-    if len(not_fired):
-        rep(f"shots where the barrier sensor saw no cube: {len(not_fired)} "
-            f"(labelled: {', '.join(not_fired['label'].value_counts().index)})")
-
+    rep(f"hit rate: {lab['hit'].mean():.0%}  ({lab['hit'].sum()} hits, {len(lab) - lab['hit'].sum()} misses)")
     for col, name in [("slide", "slide"), ("rpm_reached", "rpm reached (0 = fired via the 65 rpm fallback)"),
-                      ("unjam_tries", "unjam tries")]:
+                      ("unjam_tries", "unjam tries"), ("source", "mission / test shot")]:
         t = lab.groupby(col)["hit"].agg(["count", "mean"])
+        if len(t) < 2:
+            continue
         rep("")
         rep(f"hit rate by {name}:")
         for k, r in t.iterrows():
@@ -182,32 +178,23 @@ def overview(rep, shots, lab):
 
 
 def per_balcony(rep, lab):
-    rep.title("2. Per balcony: what to change")
-    if lab.empty:
-        return
-    rows = []
-    for where, g in lab.groupby("where"):
-        n = len(g)
-        short = (g["label"] == "short").sum()
-        long_ = (g["label"] == "long").sum()
-        side = (g["label"] == "side").sum()
-        wrong = (g["label"] == "wrong_balcony").sum()
-        none = (g["label"] == "no_shot").sum()
+    rep.title("2. Per balcony")
+    rep("rpm at fire of the hits vs the misses: if the misses had clearly more or less rpm than the hits,")
+    rep("that is a hint which way to change the rpm in the shot table (the script cannot see short vs long).")
+    rep("")
+    rep(f"{'where':<14}{'n':>4}{'hit':>6}{'rpm hits':>10}{'rpm misses':>12}   hint")
+    for where, g in sorted(lab.groupby("where")):
+        hits, misses = g[g["hit"] == 1], g[g["hit"] == 0]
+        rh = hits["rpm_at_fire"].mean() if len(hits) else np.nan
+        rm = misses["rpm_at_fire"].mean() if len(misses) else np.nan
         hint = ""
-        if short > long_ and short >= 2:
-            hint = f"mostly short -> raise rpm (now {g['target_rpm'].median():.0f})"
-        elif long_ > short and long_ >= 2:
-            hint = f"mostly long -> lower rpm (now {g['target_rpm'].median():.0f})"
-        elif side >= 2:
-            hint = "often beside: check the robot's angle at this stop (line_error_mean)"
-        elif none >= 2:
-            hint = "cubes do not come out: revolver / barrier sensor"
-        rows.append((where, n, g["hit"].mean(), short, long_, side, wrong, none, hint))
-    rep(f"{'where':<14}{'n':>4}{'hit':>6}{'short':>7}{'long':>6}{'side':>6}{'wrong':>7}{'none':>6}   hint")
-    for where, n, hr, s, l, si, w, no, hint in sorted(rows):
-        rep(f"{where:<14}{n:>4}{hr:>6.0%}{s:>7}{l:>6}{si:>6}{w:>7}{no:>6}   {hint}")
+        if len(hits) >= 2 and len(misses) >= 2 and abs(rh - rm) >= 2:
+            hint = f"misses had {'more' if rm > rh else 'less'} rpm than the hits -> keep the rpm near {rh:.0f}"
+        elif len(g) >= 3 and g["hit"].mean() == 0:
+            hint = "never hit: try other rpm values here (test shots)"
+        fmt = lambda v: f"{v:.1f}" if np.isfinite(v) else "-"
+        rep(f"{where:<14}{len(g):>4}{g['hit'].mean():>6.0%}{fmt(rh):>10}{fmt(rm):>12}   {hint}")
 
-    # rpm that worked: for test shots / balconies with several rpm values, hit rate per target rpm
     multi = lab.groupby("where")["target_rpm"].nunique()
     multi = multi[multi > 1].index
     if len(multi):
@@ -240,13 +227,6 @@ def compare_features(rep, lab, feats):
         flag = "  <--" if abs(d) >= 0.5 else ""
         rep(f"{c:<24}{ma:>10.2f}{mb:>10.2f}{d:>8.2f}{flag}")
 
-    # short vs long: is it the rpm?
-    sl = lab[lab["label"].isin(["short", "long"])]
-    if sl["label"].nunique() == 2:
-        rep("")
-        rep("short vs long shots, rpm at the moment of firing minus target:")
-        for k, g in sl.groupby("label"):
-            rep(f"  {k:<6} {g['rpm_error_at_fire'].mean():+.1f} rpm  (n={len(g)})")
     return [r[0] for r in rows]
 
 
@@ -367,8 +347,7 @@ def plots(rep, lab, samples, ranked, out):
 
     if "rpm_error_at_fire" in lab and "battery_v" in lab and lab["battery_v"].notna().any():
         fig, ax = plt.subplots(figsize=(6, 3.6))
-        colors = {"hit": "#19c37d", "short": "#36c5f0", "long": "#ff7a1a", "side": "#ffb347",
-                  "wrong_balcony": "#ff3bd4", "no_shot": "#888888"}
+        colors = {"hit": "#19c37d", "miss": "#ff3b4e"}
         for k, g in lab.groupby("label"):
             ax.scatter(g["battery_v"], g["rpm_error_at_fire"], s=18, label=k, color=colors.get(k, "#444"))
         ax.axhline(0, color="#888", lw=0.8)
@@ -397,9 +376,11 @@ def main():
     shots, lab = prepare(shots)
     if args.mission_only:
         lab = lab[lab["is_test"] == 0]
+    no_cube = int((lab["package_detected"] == 0).sum())
+    lab = lab[lab["package_detected"] == 1]  # no cube came out: says nothing about the shot
 
     rep = Report()
-    overview(rep, shots, lab)
+    overview(rep, shots, no_cube, lab)
     if not lab.empty:
         per_balcony(rep, lab)
         feats = numeric_features(lab)
