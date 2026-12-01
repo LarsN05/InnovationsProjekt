@@ -479,6 +479,7 @@ bool turnUntilPackage(){
   const uint32_t startMs = millis();
   uint32_t segmentStartMs = startMs; // start of the current forward turn
   bool boosting = true;
+  int turnSpeed = revolverTurnSpeed; // rises after every try without a cube
   uint8_t unjamTries = 0;
   bool pakageDetected = false;
   while(!pakageDetected){
@@ -489,7 +490,7 @@ bool turnUntilPackage(){
     }
     trackShotRpm();
     if(boosting && millis() - segmentStartMs >= revolverStartBoostMs){
-      revolver.setSpeed(revolverTurnSpeed);
+      revolver.setSpeed(turnSpeed);
       boosting = false;
     }
     const uint16_t barrierUs = readBarrierSensor();
@@ -516,7 +517,10 @@ bool turnUntilPackage(){
     if(!missionWait(150)) return false;
     sensorWasFree = readBarrierSensor() > barrierFreeThreshold; // a cube now in front only counts after the sensor was free once
     blockedReads = 0;
-    revolver.setSpeed(revolverStartBoostSpeed);
+    // next forward try stronger: the revolver may be too weak / slow to reach the next cube at the normal speed
+    turnSpeed = min(revolverTurnSpeed + unjamTries * revolverSpeedStepPerTry, revolverMaxTurnSpeed);
+    Serial.printf("turnUntilPackage: forward again at %d\n", turnSpeed);
+    revolver.setSpeed(max(revolverStartBoostSpeed, turnSpeed));
     boosting = true;
     segmentStartMs = millis();
   }

@@ -254,8 +254,12 @@ constexpr uint32_t revolverMinTurnMs = 300;
 // about 2x that time.
 constexpr uint32_t revolverJamMs = 4000;           // no cube for this long -> jammed (was 2500 at speed 1500; the slower revolver needs longer per slot)
 constexpr uint32_t revolverFirstCubeJamMs = 8000;  // same for the very first cube after power-on: the revolver has to fill up first
-constexpr uint32_t revolverUnjamReverseMs = 150;   // turn backwards this long to free the cube (was 300: lost too much forward travel)
-constexpr int revolverUnjamSpeed = 2500;           // speed of the backwards turn (stronger than normal to break it loose)
+constexpr uint32_t revolverUnjamReverseMs = 100;   // turn backwards this long to free the cube (was 300: undid the forward travel)
+constexpr int revolverUnjamSpeed = 1800;           // speed of the backwards turn (was 2500)
+// After every try without a cube the forward speed rises by this much (1200 -> 1700 -> 2200 -> 2700), so a revolver
+// that is too weak or too slow at revolverTurnSpeed still brings the cube to the sensor.
+constexpr int revolverSpeedStepPerTry = 500;
+constexpr int revolverMaxTurnSpeed = 2800;
 constexpr uint8_t revolverMaxUnjamTries = 3;       // after this many tries the shot is skipped
 // Revolver empty: after this many shots in a row without a cube, all remaining shots are skipped and the robot
 // only drives on (180 turn at checkpoint 7 without shooting) to the finish. 0 = never skip.
