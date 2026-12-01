@@ -306,13 +306,12 @@ constexpr bool enableSlideSwitch = true;   // the switch servo is set before eve
 constexpr uint8_t slideSwitchServo = 8;
 constexpr float slideSwitchRangeDeg = 270.0f;      // set to 180 for a 180 degree servo
 constexpr float switchCenterDeg = 165;             // center position of the switch servo
-constexpr float switchOffsetDeg = 24;              // switch travel to each side of the center (was 20: did not always reach the side)
-// Servos stop at a slightly different angle depending on the side they come from (dead band / play in the linkage).
-// So the center is always approached from the same side: first switchCenterApproachDeg past the center (towards
-// the left slide), after switchCenterApproachMs back to the exact center. Happens while the shooter spins up,
-// so it costs no time. 0 = go straight to the center.
-constexpr float switchCenterApproachDeg = 8;
-constexpr uint32_t switchCenterApproachMs = 150;
+constexpr float switchLeftDeg = 192;               // left slide (measured)
+constexpr float switchRightDeg = 139;              // right slide (measured)
+// The center is only exact when the switch comes from the right: coming from the left it stops at a different
+// angle. So the center is always approached via the right: first switchRightDeg, after switchCenterApproachMs the
+// center. In a shot this happens while the shooter spins up, so it costs no time.
+constexpr uint32_t switchCenterApproachMs = 200;   // time to reach the right side before going to the center
 // While the revolver brings the cube the switch stays in the center. switchSortDelayMs after the cube reached the
 // barrier sensor the switch turns to the side of the shot (left / right slide).
 constexpr uint32_t switchSortDelayMs = 1000;

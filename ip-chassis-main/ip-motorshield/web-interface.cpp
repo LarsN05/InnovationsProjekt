@@ -400,11 +400,16 @@ void applyWebCommand(const char *payload, uint8_t clientNum)
     // Switch servo (Weiche): command=switch=left|right|center or command=switch_angle=<deg>
     float switchDeg = -1.0f;
     if (strcmp(payload, "command=switch=left") == 0)
-        switchDeg = switchCenterDeg + switchOffsetDeg;
+        switchDeg = switchLeftDeg;
     else if (strcmp(payload, "command=switch=right") == 0)
-        switchDeg = switchCenterDeg - switchOffsetDeg;
+        switchDeg = switchRightDeg;
     else if (strcmp(payload, "command=switch=center") == 0)
+    {
+        // the center is only exact when coming from the right (see config.h)
+        setSwitchAngle(switchRightDeg);
+        vTaskDelay(pdMS_TO_TICKS(switchCenterApproachMs));
         switchDeg = switchCenterDeg;
+    }
     else if (sscanf(payload, "command=switch_angle=%f", &switchDeg) != 1)
         switchDeg = -1.0f;
     if (switchDeg >= 0.0f)

@@ -550,9 +550,11 @@ bool shootSequence(bool switchRight, int rpm, bool stopShooterAfter){
 
   adjustSpeed(rpm);
   // center while the revolver brings the cube; the side is set switchSortDelayMs after the cube.
-  // Approach: first a little past the center, the exact center follows during the spin-up (see config.h)
-  setSwitchCenter(switchCenterApproachDeg);
-  bool switchCentered = !enableSlideSwitch || switchCenterApproachDeg == 0;
+  // Approach via the right side (the center is only exact from there), the center follows during the spin-up
+  if(enableSlideSwitch){
+    setSwitchAngle(switchRightDeg);
+  }
+  bool switchCentered = !enableSlideSwitch;
   uint32_t startMs = millis();
   uint32_t stableSinceMs = startMs;      // since when the rpm is within rpmAccuracy of the target
   uint32_t aboveMinSinceMs = startMs;    // since when the rpm is above minShotRpm
@@ -683,16 +685,16 @@ float setSwitchAngle(float deg){
 }
 
 // Moves the switch servo to the left or right slide. Does nothing while enableSlideSwitch is false (config.h).
-void setSwitchCenter(float pastCenterDeg){
+void setSwitchCenter(){
   if(!enableSlideSwitch){
     return;
   }
-  setSwitchAngle(switchCenterDeg + pastCenterDeg);
+  setSwitchAngle(switchCenterDeg);
 }
 
 void setSwitch(bool left){
   if(!enableSlideSwitch){
     return;
   }
-  setSwitchAngle(left ? switchCenterDeg + switchOffsetDeg : switchCenterDeg - switchOffsetDeg);
+  setSwitchAngle(left ? switchLeftDeg : switchRightDeg);
 }

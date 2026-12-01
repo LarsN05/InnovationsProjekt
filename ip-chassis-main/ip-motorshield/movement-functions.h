@@ -41,6 +41,6 @@ bool barrierDetected();                               // true if the value is be
 bool turnUntilPackage();                              // true if a package was detected before the timeout
 extern bool lastShotNoCube;                           // true if the last shootSequence ran the revolver but no cube came
 bool shootSequence(bool switchRight, int rpm, bool stopShooterAfter = true); // sets the switch (true = right slide, if enableSlideSwitch), spins up, shoots one cube; true if it worked
-void setSwitchCenter(float pastCenterDeg = 0);       // moves the switch servo to the center (+ pastCenterDeg towards the left slide), only if enableSlideSwitch
+void setSwitchCenter();                               // moves the switch servo straight to the center (only if enableSlideSwitch); approach via the right first, see config.h
 void setSwitch(bool left);                            // moves the switch servo to the left or right slide (only if enableSlideSwitch)
 float setSwitchAngle(float deg);                      // moves the switch servo to an angle (always), returns the clamped angle
