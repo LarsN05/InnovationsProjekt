@@ -549,7 +549,7 @@ bool shootSequence(bool switchRight, int rpm, bool stopShooterAfter){
   shotPhase = ShotPhaseSpinUp;
 
   adjustSpeed(rpm);
-  setSwitch(!switchRight); // only moves the servo if enableSlideSwitch
+  setSwitchCenter(); // center while the revolver brings the cube; the side is set switchSortDelayMs after the cube
   uint32_t startMs = millis();
   uint32_t stableSinceMs = startMs;      // since when the rpm is within rpmAccuracy of the target
   uint32_t aboveMinSinceMs = startMs;    // since when the rpm is above minShotRpm
@@ -623,8 +623,23 @@ bool shootSequence(bool switchRight, int rpm, bool stopShooterAfter){
     info.packageDetected = success;
   }
 
-  // keep the shooter running while the package leaves
+  // cube came: switch stays in the center for switchSortDelayMs, then turns to the side of this shot
   shotPhase = ShotPhaseFollowThrough;
+  if(success){
+    const uint32_t sortStartMs = millis();
+    while(millis() - sortStartMs < switchSortDelayMs){
+      if(!missionWait(10)){
+        info.aborted = true;
+        break;
+      }
+      trackShotRpm();
+    }
+    if(!info.aborted){
+      setSwitch(!switchRight); // only moves the servo if enableSlideSwitch
+    }
+  }
+
+  // keep the shooter running while the package leaves
   const uint32_t followStartMs = millis();
   while(millis() - followStartMs < shotFollowThroughMs){
     if(!missionWait(10)){
@@ -658,6 +673,13 @@ float setSwitchAngle(float deg){
 }
 
 // Moves the switch servo to the left or right slide. Does nothing while enableSlideSwitch is false (config.h).
+void setSwitchCenter(){
+  if(!enableSlideSwitch){
+    return;
+  }
+  setSwitchAngle(switchCenterDeg);
+}
+
 void setSwitch(bool left){
   if(!enableSlideSwitch){
     return;

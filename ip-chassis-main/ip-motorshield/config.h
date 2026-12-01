@@ -237,7 +237,7 @@ constexpr uint8_t leftOuterSensor = 4;
 constexpr uint8_t rightOuterSensor = 0;
 
 // Revolver (M5) speed while turning to the next cube
-constexpr int revolverTurnSpeed = 1500;   // original value; max 4095
+constexpr int revolverTurnSpeed = 1200;   // was 1500; max 4095. Too low: the revolver stalls under load
 // Jammed revolver: if no cube reaches the barrier sensor within revolverJamMs (or a cube sits at the sensor and
 // does not clear), the revolver is taken as jammed: it turns backwards briefly to free the cube, then forwards again.
 // Normal time per cube: see "turnUntilPackage: package detected after ... ms" on Serial. Set revolverJamMs to
@@ -307,6 +307,9 @@ constexpr uint8_t slideSwitchServo = 8;
 constexpr float slideSwitchRangeDeg = 270.0f;      // set to 180 for a 180 degree servo
 constexpr float switchCenterDeg = 165;             // center position of the switch servo
 constexpr float switchOffsetDeg = 20;              // switch travel to each side of the center
+// While the revolver brings the cube the switch stays in the center. switchSortDelayMs after the cube reached the
+// barrier sensor the switch turns to the side of the shot (left / right slide).
+constexpr uint32_t switchSortDelayMs = 1000;
 
 
 #define BLACKLINE_THRESHOLD 300 // Minimum threshold for the center sensor to consider the robot to be centered on. Note that this value depends on supply voltage (ca. 300 for 3V3 and ca. 550 for 5V) and the reflectivity of the surface. If the calibration does not finish, try to lower this threshold.
