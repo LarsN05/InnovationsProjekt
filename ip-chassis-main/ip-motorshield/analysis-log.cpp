@@ -89,7 +89,7 @@ constexpr uint16_t maxLabeledShots = 1024;
 constexpr size_t ringSize = 256;               // records waiting to be written (16 KB RAM)
 constexpr uint8_t flushPerPass = 4;            // records written per web task pass (~1 ms flash time each)
 
-const char *const labelNames[LabelCount] = {"", "hit", "short", "long", "side", "wrong_balcony", "no_shot"};
+const char *const labelNames[LabelCount] = {"", "hit", "miss"};
 
 const esp_partition_t *logPartition = nullptr;
 uint32_t capacityRecs = 0;

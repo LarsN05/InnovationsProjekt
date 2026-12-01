@@ -444,11 +444,13 @@
     .shot-head { display: flex; justify-content: space-between; gap: 6px; font-family: var(--mono); font-size: 11px; color: var(--text); }
     .shot-head .meta { color: var(--muted); }
     .shot-head .warn { color: var(--danger); }
-    .chips { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
-    .chips button { padding: 5px 0; font-size: 9.5px; letter-spacing: .3px; background: transparent; color: var(--muted); border-color: var(--border); }
+    .chips { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    .chips button { padding: 7px 0; font-size: 11px; letter-spacing: 1px; background: transparent; color: var(--muted); border-color: var(--border); }
     .chips button:hover { color: var(--accent-2); border-color: var(--border-hot); box-shadow: none; }
     .chips button.on { color: #120800; background: linear-gradient(180deg, var(--accent-2), var(--accent)); border-color: var(--accent); }
     .chips button.on.hit { background: var(--success); border-color: var(--success); }
+    .chips button.on.miss { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .shot-item.miss { border-left-color: var(--danger); }
     .shot-empty { font-size: 11px; color: var(--muted); padding: 6px 0; }
 
     .sound-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
@@ -661,7 +663,7 @@
               <a class="btn-link" href="/log/samples.csv" download="samples.csv">samples.csv</a>
             </div>
             <div id="shotList" class="shot-list"><div class="shot-empty">No shots logged yet.</div></div>
-            <div class="small">New run erases the old log (download first), then records everything from Start Moving (and test shots) until you press Pause. Mark every shot right after it lands.</div>
+            <div class="small">New run erases the old log (download first), then records everything from Start Moving (and test shots) until you press Pause. Mark every shot Hit or Miss right after it lands.</div>
           </div>
         </div>
 
@@ -952,8 +954,8 @@
     }
 
     // ---------- Analysis run ----------
-    const SHOT_LABELS = ['', 'Hit', 'Short', 'Long', 'Side', 'Wrong', 'None'];
-    const SHOT_LABEL_TIPS = ['', 'hit the balcony', 'too short / too low', 'too far / too high', 'left or right of the balcony', 'landed on another balcony', 'no cube came out (jam / empty / not fired)'];
+    const SHOT_LABELS = ['', 'Hit', 'Miss'];
+    const SHOT_LABEL_TIPS = ['', 'landed on the balcony', 'did not land on the balcony'];
     const shots = new Map();
     let analysisPaused = false;
 
@@ -1006,9 +1008,10 @@
       const items = [...shots.values()].sort((a, b) => b.id - a.id);
       list.innerHTML = items.map((s) => {
         const where = s.test ? `test ${s.slot + 1}` : `H${s.house + 1} R${s.row + 1} B${s.slot + 1}`;
-        const chips = SHOT_LABELS.map((name, code) => code === 0 ? '' :
-          `<button class="${s.label === code ? 'on' : ''}${code === 1 ? ' hit' : ''}" title="${SHOT_LABEL_TIPS[code]}" onclick="setShotLabel(${s.id},${code})">${name}</button>`).join('');
-        const cls = `shot-item${s.label ? ' labeled' : ''}${s.label === 1 ? ' hit' : ''}`;
+        // no cube came out: nothing to mark (recorded automatically)
+        const chips = !s.cube ? '<span class="small">no cube, nothing to mark</span>' : SHOT_LABELS.map((name, code) => code === 0 ? '' :
+          `<button class="${s.label === code ? 'on' : ''}${code === 1 ? ' hit' : ' miss'}" title="${SHOT_LABEL_TIPS[code]}" onclick="setShotLabel(${s.id},${code})">${name}</button>`).join('');
+        const cls = `shot-item${s.label ? ' labeled' : ''}${s.label === 1 ? ' hit' : ''}${s.label === 2 ? ' miss' : ''}`;
         return `<div class="${cls}"><div class="shot-head"><span>#${s.id} · ${where}</span>` +
           `<span class="meta">${s.rpm} rpm ${s.right ? 'R' : 'L'} · ${s.rpmAtFire.toFixed(0)}${s.cube ? '' : ' · <span class="warn">no cube</span>'}</span></div>` +
           `<div class="chips">${chips}</div></div>`;

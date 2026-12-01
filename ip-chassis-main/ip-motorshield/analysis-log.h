@@ -1,7 +1,7 @@
 #pragma once
 // Analysis run: records the robot's variables during the drive and one summary row per shot into the free
-// flash partition ("spiffs", 1.5 MB). Afterwards each shot gets a label (hit / short / long / ...) in the web
-// interface, and both tables can be downloaded as CSV for the analysis on the computer:
+// flash partition ("spiffs", 1.5 MB). Afterwards each shot is marked hit or miss in the web interface,
+// and both tables can be downloaded as CSV for the analysis on the computer:
 //   http://aleea.local/log/samples.csv   time series (20 Hz, 50 Hz during a shot), column shot_id links to the shots
 //   http://aleea.local/log/shots.csv     one row per shot incl. the label
 // The partition is erased when a new analysis run starts (while standing), so writing during the drive only
@@ -19,17 +19,14 @@ enum ShotPhase : uint8_t
     ShotPhaseFollowThrough = 3
 };
 
-// Labels set in the web interface (index = code stored on the robot)
+// Labels set in the web interface (index = code stored on the robot). Whether a cube came out at all is
+// recorded automatically (barrier sensor), so only hit / miss is marked by hand.
 enum ShotLabel : uint8_t
 {
     LabelNone = 0,
     LabelHit = 1,
-    LabelShort = 2,        // too short / too low
-    LabelLong = 3,         // too far / too high
-    LabelSide = 4,         // left or right of the balcony
-    LabelWrongBalcony = 5, // landed on another balcony
-    LabelNoShot = 6,       // nothing came out (jam, empty, not fired)
-    LabelCount = 7
+    LabelMiss = 2,
+    LabelCount = 3
 };
 
 // Filled by shootSequence() on core 1, written to the log when the shot ends.
