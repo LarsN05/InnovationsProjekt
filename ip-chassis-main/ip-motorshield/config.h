@@ -209,12 +209,12 @@ constexpr RowStop shotPlan[] = {
 // Tuning: Serial prints "turnToLineOffset: reached offset ...". Larger rowTurnLineOffset = larger angle.
 // Position scale: 0..4000, one sensor = 1000. Estimate: about 1000 for 7 degrees.
 // 2000 is the maximum: the line is then under the outermost sensor (an even larger angle cannot be measured).
-constexpr int rowTurnLineOffset = 2000;
+constexpr int rowTurnLineOffset = 1500;
 constexpr uint32_t rowTurnBackOffExtraMs = 100;   // back off: until the cross line is left, then this long
 constexpr uint32_t rowTurnTimeoutMs = 1500;       // pulse turn gives up after this time
 // Fallback (only if the robot cannot get off the cross line): time based turn on the spot.
 // Right = the cannon (on the left side) swings towards the front.
-constexpr uint32_t rowTurnMs = 160;
+constexpr uint32_t rowTurnMs = 120;
 constexpr int rowTurnSpeed = 900;
 
 // After the 180 turn: the robot drives forward (with line steering) until the sensors see the middle cross line.
