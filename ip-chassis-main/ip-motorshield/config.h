@@ -238,13 +238,17 @@ constexpr uint8_t rightOuterSensor = 0;
 
 // Revolver (M5) speed while turning to the next cube
 constexpr int revolverTurnSpeed = 1200;   // was 1500; max 4095. Too low: the revolver stalls under load
+// Every forward turn starts with a short push at revolverStartBoostSpeed (breaks the static friction of the slow
+// revolver), then continues at revolverTurnSpeed. The barrier sensor is watched during the push as well.
+constexpr int revolverStartBoostSpeed = 2000;
+constexpr uint32_t revolverStartBoostMs = 150;
 // Jammed revolver: if no cube reaches the barrier sensor within revolverJamMs (or a cube sits at the sensor and
 // does not clear), the revolver is taken as jammed: it turns backwards briefly to free the cube, then forwards again.
 // Normal time per cube: see "turnUntilPackage: package detected after ... ms" on Serial. Set revolverJamMs to
 // about 2x that time.
-constexpr uint32_t revolverJamMs = 2500;           // no cube for this long -> jammed
+constexpr uint32_t revolverJamMs = 4000;           // no cube for this long -> jammed (was 2500 at speed 1500; the slower revolver needs longer per slot)
 constexpr uint32_t revolverFirstCubeJamMs = 8000;  // same for the very first cube after power-on: the revolver has to fill up first
-constexpr uint32_t revolverUnjamReverseMs = 300;   // turn backwards this long to free the cube
+constexpr uint32_t revolverUnjamReverseMs = 150;   // turn backwards this long to free the cube (was 300: lost too much forward travel)
 constexpr int revolverUnjamSpeed = 2500;           // speed of the backwards turn (stronger than normal to break it loose)
 constexpr uint8_t revolverMaxUnjamTries = 3;       // after this many tries the shot is skipped
 // Revolver empty: after this many shots in a row without a cube, all remaining shots are skipped and the robot

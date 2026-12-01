@@ -471,9 +471,10 @@ bool turnUntilPackage(){
   if(!sensorWasFree){
     Serial.println("turnUntilPackage: sensor blocked at the start (package stuck?), waiting until it clears");
   }
-  revolver.setSpeed(revolverTurnSpeed);
+  revolver.setSpeed(revolverStartBoostSpeed); // short push, then revolverTurnSpeed (see config.h)
   const uint32_t startMs = millis();
   uint32_t segmentStartMs = startMs; // start of the current forward turn
+  bool boosting = true;
   uint8_t unjamTries = 0;
   bool pakageDetected = false;
   while(!pakageDetected){
@@ -483,6 +484,10 @@ bool turnUntilPackage(){
       return false;
     }
     trackShotRpm();
+    if(boosting && millis() - segmentStartMs >= revolverStartBoostMs){
+      revolver.setSpeed(revolverTurnSpeed);
+      boosting = false;
+    }
     const bool blocked = barrierDetected();
     if(!blocked){
       sensorWasFree = true;
@@ -505,7 +510,8 @@ bool turnUntilPackage(){
     revolver.brake();
     if(!missionWait(150)) return false;
     sensorWasFree = !barrierDetected(); // a cube now in front of the sensor only counts after it was free once
-    revolver.setSpeed(revolverTurnSpeed);
+    revolver.setSpeed(revolverStartBoostSpeed);
+    boosting = true;
     segmentStartMs = millis();
   }
   revolver.brake();
