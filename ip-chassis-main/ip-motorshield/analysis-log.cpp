@@ -495,8 +495,10 @@ uint16_t beginShotLog()
         currentShotId = 0;
         return 0;
     }
-    currentShotId = nextShotId++;
-    return currentShotId;
+    const uint16_t id = nextShotId; // only core 1 counts up (one shot at a time)
+    nextShotId = id + 1;
+    currentShotId = id;
+    return id;
 }
 
 void endShotLog(const ShotInfo &info)
