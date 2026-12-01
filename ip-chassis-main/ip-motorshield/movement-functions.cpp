@@ -549,7 +549,10 @@ bool shootSequence(bool switchRight, int rpm, bool stopShooterAfter){
   shotPhase = ShotPhaseSpinUp;
 
   adjustSpeed(rpm);
-  setSwitchCenter(); // center while the revolver brings the cube; the side is set switchSortDelayMs after the cube
+  // center while the revolver brings the cube; the side is set switchSortDelayMs after the cube.
+  // Approach: first a little past the center, the exact center follows during the spin-up (see config.h)
+  setSwitchCenter(switchCenterApproachDeg);
+  bool switchCentered = !enableSlideSwitch || switchCenterApproachDeg == 0;
   uint32_t startMs = millis();
   uint32_t stableSinceMs = startMs;      // since when the rpm is within rpmAccuracy of the target
   uint32_t aboveMinSinceMs = startMs;    // since when the rpm is above minShotRpm
@@ -566,6 +569,10 @@ bool shootSequence(bool switchRight, int rpm, bool stopShooterAfter){
       finishShotLog(info);
       return false;
     }
+    if(!switchCentered && millis() - startMs >= switchCenterApproachMs){
+      setSwitchCenter();
+      switchCentered = true;
+    }
     const float measured = encodedMotorRpm();
     rpmWindow[rpmWindowNext] = measured;
     rpmWindowNext = (rpmWindowNext + 1) % rpmWindowSize;
@@ -579,6 +586,9 @@ bool shootSequence(bool switchRight, int rpm, bool stopShooterAfter){
       aboveMinSinceMs = millis();
     }
     rpmReached = millis() - stableSinceMs >= rpmStableMs;
+  }
+  if(!switchCentered){
+    setSwitchCenter();
   }
   //exact rpm not reached in time: still shoot if the shooter runs steadily above minShotRpm
   const bool aboveMinimum = millis() - aboveMinSinceMs >= rpmStableMs;
@@ -673,11 +683,11 @@ float setSwitchAngle(float deg){
 }
 
 // Moves the switch servo to the left or right slide. Does nothing while enableSlideSwitch is false (config.h).
-void setSwitchCenter(){
+void setSwitchCenter(float pastCenterDeg){
   if(!enableSlideSwitch){
     return;
   }
-  setSwitchAngle(switchCenterDeg);
+  setSwitchAngle(switchCenterDeg + pastCenterDeg);
 }
 
 void setSwitch(bool left){
