@@ -466,8 +466,12 @@ bool turnUntilPackage(){
   Motor &revolver = shield.motor(revolverMotorNumber);
   lastBarrierAtStart = readBarrierSensor();
   Serial.printf("turnUntilPackage: start, barrier sensor %u us (threshold %u)\n", lastBarrierAtStart, barrierThreshold);
-  bool sensorWasFree = !barrierDetected();
-  lastBlockedAtStart = !sensorWasFree;
+  // A cube counts only when the sensor was clearly free before (above barrierFreeThreshold) and then reads
+  // barrierConfirmReads times in a row below barrierThreshold, after at least revolverMinTurnMs of turning.
+  // The gap between the two thresholds stops flickering readings near the threshold from stopping the revolver early.
+  bool sensorWasFree = lastBarrierAtStart > barrierFreeThreshold;
+  uint8_t blockedReads = 0;
+  lastBlockedAtStart = lastBarrierAtStart < barrierThreshold;
   if(!sensorWasFree){
     Serial.println("turnUntilPackage: sensor blocked at the start (package stuck?), waiting until it clears");
   }
@@ -488,11 +492,12 @@ bool turnUntilPackage(){
       revolver.setSpeed(revolverTurnSpeed);
       boosting = false;
     }
-    const bool blocked = barrierDetected();
-    if(!blocked){
+    const uint16_t barrierUs = readBarrierSensor();
+    if(barrierUs > barrierFreeThreshold){
       sensorWasFree = true;
     }
-    pakageDetected = sensorWasFree && blocked;
+    blockedReads = barrierUs < barrierThreshold ? min<uint8_t>(blockedReads + 1, 255) : 0;
+    pakageDetected = sensorWasFree && blockedReads >= barrierConfirmReads && millis() - startMs >= revolverMinTurnMs;
     if(pakageDetected || millis() - segmentStartMs < jamMs){
       continue;
     }
@@ -509,7 +514,8 @@ bool turnUntilPackage(){
     if(!missionWait(revolverUnjamReverseMs)) return false;
     revolver.brake();
     if(!missionWait(150)) return false;
-    sensorWasFree = !barrierDetected(); // a cube now in front of the sensor only counts after it was free once
+    sensorWasFree = readBarrierSensor() > barrierFreeThreshold; // a cube now in front only counts after the sensor was free once
+    blockedReads = 0;
     revolver.setSpeed(revolverStartBoostSpeed);
     boosting = true;
     segmentStartMs = millis();

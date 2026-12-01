@@ -72,7 +72,11 @@ constexpr uint8_t encoderRpmWindow = 5;          // rpm is measured over this ma
 
 // Barrier sensor: small value = strong reflection (object close or bright)
 constexpr uint16_t barrierTimeoutUs = 1000;      // read() returns this value when nothing reflects
-constexpr uint16_t barrierThreshold = 300;       // measured: cube in front ~295-305 us, no cube 1000 us (timeout)
+constexpr uint16_t barrierThreshold = 320;       // below = cube. Measured: cube in front ~295-305 us, no cube 1000 us (timeout).
+                                                 // Was 300: right inside the cube range, so readings flickered between
+                                                 // "cube" and "free" -> the revolver stopped too early or missed cubes.
+constexpr uint16_t barrierFreeThreshold = 600;   // above = sensor free (hysteresis: between the two the state is kept)
+constexpr uint8_t barrierConfirmReads = 3;       // a cube counts only after this many readings in a row below barrierThreshold
 
 // Motor ports (M1..M6). Drive motors should stay on M1/M2 (direct ESP32 PWM, lowest latency).
 constexpr uint8_t driveMotorLeft = 2;      // swap these two numbers if the robot steers away from the line
@@ -242,6 +246,8 @@ constexpr int revolverTurnSpeed = 1200;   // was 1500; max 4095. Too low: the re
 // revolver), then continues at revolverTurnSpeed. The barrier sensor is watched during the push as well.
 constexpr int revolverStartBoostSpeed = 2000;
 constexpr uint32_t revolverStartBoostMs = 150;
+// Minimum forward turn before a cube can count: moves the previous cube / slot away from the sensor first
+constexpr uint32_t revolverMinTurnMs = 300;
 // Jammed revolver: if no cube reaches the barrier sensor within revolverJamMs (or a cube sits at the sensor and
 // does not clear), the revolver is taken as jammed: it turns backwards briefly to free the cube, then forwards again.
 // Normal time per cube: see "turnUntilPackage: package detected after ... ms" on Serial. Set revolverJamMs to
