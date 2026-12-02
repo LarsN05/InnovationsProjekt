@@ -182,13 +182,13 @@ bool revolverEmpty = false;
 
 bool shootPlannedShots(MissionContext &ctx, int checkpointNumber, bool afterTurn)
 {
-    if (revolverEmpty)
+    if (revolverEmpty || shootingTimeUp())
         return true;
     constexpr size_t planLength = sizeof(shotPlan) / sizeof(shotPlan[0]);
     for (size_t p = 0; p < planLength; ++p)
     {
-        if (revolverEmpty)
-            break; // revolver ran empty in an earlier row of this cross line
+        if (revolverEmpty || shootingTimeUp())
+            break; // revolver ran empty / time limit reached in an earlier row of this cross line
         const RowStop &stop = shotPlan[p];
         if (stop.checkpoint != checkpointNumber || stop.afterTurn != afterTurn)
             continue;
@@ -229,6 +229,11 @@ bool shootPlannedShots(MissionContext &ctx, int checkpointNumber, bool afterTurn
             const bool cubeShot = shootSequence(shot.switchRight, shot.rpm, stopShooterAfter);
             if (missionAborted())
                 return false;
+            if (shootingTimeUp())
+            {
+                adjustSpeed(0); // time limit: shooter off, the rest of the row is skipped
+                break;
+            }
             if (lastShotNoCube)
                 ++shotsWithoutCubeInRow;
             else if (cubeShot)
@@ -254,7 +259,7 @@ bool shootPlannedShots(MissionContext &ctx, int checkpointNumber, bool afterTurn
 
 bool hasPlannedShots(int checkpointNumber, bool afterTurn = false)
 {
-    if (revolverEmpty)
+    if (revolverEmpty || shootingTimeUp())
         return false; // nothing left to shoot: balcony stops are skipped, checkpoint 7 only turns
     for (const RowStop &stop : shotPlan)
     {

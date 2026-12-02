@@ -264,6 +264,11 @@ constexpr uint8_t revolverMaxUnjamTries = 3;       // after this many tries the 
 // Revolver empty: after this many shots in a row without a cube, all remaining shots are skipped and the robot
 // only drives on (180 turn at checkpoint 7 without shooting) to the finish. 0 = never skip.
 constexpr uint8_t emptyRevolverSkipAfterShots = 2;
+// Time limit for shooting, counted from power-on (the timer starts before the sensor calibration).
+// Once it is reached the robot stops shooting (a shot that is spinning up or waiting for a cube is cancelled,
+// a cube already on its way is still shot out), skips every remaining balcony stop and only drives the track
+// back to the distribution center (finish). 0 = no time limit.
+constexpr uint32_t shootingTimeLimitMs = 3UL * 60UL * 1000UL + 40UL * 1000UL; // 3 min 40 s
 // After each shot the shooter keeps this rpm until the cube has left, then goes straight to the next shot's rpm.
 // The shooter only stops after the last shot of the run (keeps its momentum between rows and houses).
 constexpr uint32_t shotFollowThroughMs = 700;   // was 2000; the cube is out after a few hundred ms

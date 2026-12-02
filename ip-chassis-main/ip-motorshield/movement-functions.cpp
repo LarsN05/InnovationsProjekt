@@ -489,6 +489,9 @@ bool turnUntilPackage(){
       return false;
     }
     trackShotRpm();
+    if(shootingTimeUp()){ // time limit: stop searching for a cube
+      break;
+    }
     if(boosting && millis() - segmentStartMs >= revolverStartBoostMs){
       revolver.setSpeed(turnSpeed);
       boosting = false;
@@ -539,6 +542,19 @@ bool turnUntilPackage(){
 
 bool lastShotNoCube = false;
 
+bool shootingTimeUp(){
+  static bool announced = false;
+  if(shootingTimeLimitMs == 0 || testShotActive || millis() < shootingTimeLimitMs){
+    return false;
+  }
+  if(!announced){
+    announced = true;
+    Serial.printf("Time limit %lu s reached: no more shooting, driving back to the distribution center\n",
+                  (unsigned long)(shootingTimeLimitMs / 1000));
+  }
+  return true;
+}
+
 // Ends the analysis log entry of a shot (no effect while no analysis run is recording).
 static void finishShotLog(ShotInfo &info){
   shotPhase = ShotPhaseNone;
@@ -582,6 +598,12 @@ bool shootSequence(bool switchRight, int rpm, bool stopShooterAfter){
   //wait until the rpm stays close to the target for rpmStableMs
   while(!rpmReached && millis() - startMs < spinUpTimeOutMs){
     if(!missionWait(10)){ // Stop pressed: abortMission() already stopped the shooter
+      info.aborted = true;
+      info.spinUpMs = millis() - startMs;
+      finishShotLog(info);
+      return false;
+    }
+    if(shootingTimeUp()){ // time limit: cancel this shot before a cube comes
       info.aborted = true;
       info.spinUpMs = millis() - startMs;
       finishShotLog(info);
